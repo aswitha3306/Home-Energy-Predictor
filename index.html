@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Home Energy Predictor</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0a0f1e;
+    --bg2: #111827;
+    --bg3: #1a2235;
+    --card: #151e30;
+    --border: #1f2d45;
+    --accent: #00e5a0;
+    --accent2: #0099ff;
+    --accent3: #f59e0b;
+    --text: #e8f0ff;
+    --muted: #6b7fa3;
+    --danger: #ff4d6d;
+    --radius: 16px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'DM Sans',sans-serif;
+    font-size:15px;
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+  /* BG GRID */
+  body::before{
+    content:'';
+    position:fixed;
+    inset:0;
+    background:
+      linear-gradient(rgba(0,229,160,.03) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(0,229,160,.03) 1px,transparent 1px);
+    background-size:40px 40px;
+    pointer-events:none;
+    z-index:0;
+  }
+
+  /* ── LANGUAGE PICKER SCREEN ── */
+  #lang-screen{
+    position:fixed;inset:0;z-index:999;
+    background:var(--bg);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:40px;
+    padding:24px;
+  }
+  .lang-logo{
+    font-family:'Syne',sans-serif;
+    font-size:clamp(28px,5vw,44px);
+    font-weight:800;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+    text-align:center;
+    line-height:1.1;
+  }
+  .lang-subtitle{color:var(--muted);font-size:15px;text-align:center;max-width:400px;}
+  .lang-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+    gap:14px;
+    width:100%;max-width:700px;
+  }
+  .lang-btn{
+    background:var(--card);
+    border:1.5px solid var(--border);
+    border-radius:var(--radius);
+    padding:18px 14px;
+    cursor:pointer;
+    transition:all .25s;
+    display:flex;flex-direction:column;align-items:center;gap:8px;
+    color:var(--text);
+  }
+  .lang-btn:hover{border-color:var(--accent);background:rgba(0,229,160,.07);transform:translateY(-2px);}
+  .lang-flag{font-size:28px;line-height:1;}
+  .lang-name{font-family:'Syne',sans-serif;font-size:14px;font-weight:700;}
+  .lang-native{font-size:12px;color:var(--muted);}
+
+  /* ── APP WRAPPER ── */
+  #app{display:none;position:relative;z-index:1;min-height:100vh;}
+
+  /* ── TOPBAR ── */
+  .topbar{
+    position:sticky;top:0;z-index:100;
+    background:rgba(10,15,30,.85);
+    backdrop-filter:blur(12px);
+    border-bottom:1px solid var(--border);
+    padding:0 24px;
+    height:60px;
+    display:flex;align-items:center;justify-content:space-between;
+  }
+  .topbar-logo{
+    font-family:'Syne',sans-serif;font-weight:800;font-size:18px;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  }
+  .lang-switcher{
+    display:flex;align-items:center;gap:8px;
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:40px;
+    padding:6px 14px 6px 10px;
+    cursor:pointer;
+    font-size:13px;color:var(--muted);
+    transition:.2s;
+  }
+  .lang-switcher:hover{border-color:var(--accent);color:var(--text);}
+  .current-flag{font-size:18px;}
+
+  /* ── WIZARD CONTAINER ── */
+  .wizard{max-width:860px;margin:0 auto;padding:40px 20px 80px;}
+
+  /* ── STEP DOTS ── */
+  .step-nav{
+    display:flex;align-items:center;justify-content:center;
+    gap:0;margin-bottom:48px;
+  }
+  .step-dot{
+    display:flex;flex-direction:column;align-items:center;gap:6px;
+    position:relative;
+  }
+  .step-dot .dot{
+    width:36px;height:36px;border-radius:50%;
+    background:var(--bg3);border:2px solid var(--border);
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Syne',sans-serif;font-size:13px;font-weight:700;color:var(--muted);
+    transition:.3s;
+  }
+  .step-dot.active .dot{background:var(--accent);border-color:var(--accent);color:#000;}
+  .step-dot.done .dot{background:rgba(0,229,160,.15);border-color:var(--accent);color:var(--accent);}
+  .step-dot .step-label{font-size:11px;color:var(--muted);white-space:nowrap;}
+  .step-dot.active .step-label{color:var(--accent);}
+  .step-line{width:80px;height:2px;background:var(--border);margin-bottom:22px;transition:.3s;}
+  .step-line.done{background:var(--accent);}
+
+  /* ── CARD ── */
+  .card{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:32px;
+    margin-bottom:20px;
+  }
+  .card-title{
+    font-family:'Syne',sans-serif;font-size:22px;font-weight:700;
+    margin-bottom:6px;color:var(--text);
+  }
+  .card-desc{color:var(--muted);font-size:14px;margin-bottom:28px;}
+
+  /* ── FORM ELEMENTS ── */
+  .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px;}
+  .field{display:flex;flex-direction:column;gap:8px;}
+  .field label{font-size:13px;color:var(--muted);font-weight:500;}
+  .field input,.field select{
+    background:var(--bg3);
+    border:1.5px solid var(--border);
+    border-radius:10px;
+    padding:12px 14px;
+    color:var(--text);
+    font-size:14px;
+    font-family:'DM Sans',sans-serif;
+    outline:none;
+    transition:.2s;
+    width:100%;
+  }
+  .field input:focus,.field select:focus{border-color:var(--accent);background:rgba(0,229,160,.04);}
+  .field select option{background:var(--bg2);}
+
+  /* ── DEVICE GRID ── */
+  .device-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(140px,1fr));
+    gap:12px;
+  }
+  .device-card{
+    background:var(--bg3);
+    border:1.5px solid var(--border);
+    border-radius:12px;
+    padding:16px 12px;
+    cursor:pointer;
+    transition:.2s;
+    text-align:center;
+    user-select:none;
+  }
+  .device-card:hover{border-color:var(--accent2);transform:translateY(-2px);}
+  .device-card.selected{
+    background:rgba(0,229,160,.08);
+    border-color:var(--accent);
+  }
+  .device-icon{
+    width:40px;height:40px;margin:0 auto 8px;
+    background:var(--bg2);border-radius:10px;
+    display:flex;align-items:center;justify-content:center;
+    font-size:20px;
+  }
+  .device-card.selected .device-icon{background:rgba(0,229,160,.12);}
+  .device-name{font-size:12px;font-weight:500;color:var(--text);}
+  .device-watt{font-size:11px;color:var(--muted);}
+
+  /* ── SLIDERS ── */
+  .slider-list{display:flex;flex-direction:column;gap:20px;}
+  .slider-row{display:flex;flex-direction:column;gap:6px;}
+  .slider-header{display:flex;justify-content:space-between;align-items:center;}
+  .slider-label{font-size:13px;font-weight:500;color:var(--text);}
+  .slider-val{
+    font-family:'Syne',sans-serif;font-size:13px;
+    color:var(--accent);
+    background:rgba(0,229,160,.1);
+    padding:2px 10px;border-radius:20px;
+  }
+  input[type=range]{
+    width:100%;height:6px;
+    background:var(--bg3);
+    border-radius:3px;
+    outline:none;
+    -webkit-appearance:none;
+    cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;
+    width:18px;height:18px;
+    background:var(--accent);
+    border-radius:50%;
+    cursor:pointer;
+    box-shadow:0 0 0 4px rgba(0,229,160,.2);
+    transition:.15s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover{box-shadow:0 0 0 6px rgba(0,229,160,.3);}
+
+  /* ── BUTTONS ── */
+  .btn-row{display:flex;gap:12px;justify-content:flex-end;margin-top:28px;}
+  .btn{
+    padding:12px 28px;
+    border-radius:10px;
+    font-family:'Syne',sans-serif;
+    font-size:14px;font-weight:700;
+    cursor:pointer;
+    border:none;
+    transition:.2s;
+    outline:none;
+  }
+  .btn-primary{
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    color:#000;
+  }
+  .btn-primary:hover{opacity:.88;transform:translateY(-1px);}
+  .btn-ghost{
+    background:transparent;
+    border:1.5px solid var(--border);
+    color:var(--muted);
+  }
+  .btn-ghost:hover{border-color:var(--accent2);color:var(--text);}
+
+  /* ── RESULTS ── */
+  .kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:24px;}
+  .kpi{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:24px;
+    text-align:center;
+  }
+  .kpi-label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px;}
+  .kpi-value{
+    font-family:'Syne',sans-serif;
+    font-size:clamp(26px,4vw,36px);
+    font-weight:800;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  }
+  .kpi-sub{font-size:12px;color:var(--muted);margin-top:4px;}
+
+  .grade-badge{
+    display:inline-flex;align-items:center;justify-content:center;
+    width:48px;height:48px;border-radius:12px;
+    font-family:'Syne',sans-serif;font-size:22px;font-weight:800;
+    margin-right:12px;
+  }
+  .grade-A{background:rgba(0,229,160,.15);color:var(--accent);}
+  .grade-B{background:rgba(0,153,255,.15);color:var(--accent2);}
+  .grade-C{background:rgba(245,158,11,.15);color:var(--accent3);}
+  .grade-D{background:rgba(255,77,109,.15);color:var(--danger);}
+
+  /* CANVAS CHARTS */
+  .chart-wrap{position:relative;width:100%;height:220px;}
+  .doughnut-wrap{position:relative;width:180px;height:180px;margin:0 auto;}
+
+  /* TABLE */
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  thead th{
+    text-align:left;padding:10px 14px;
+    border-bottom:1px solid var(--border);
+    color:var(--muted);font-weight:500;font-size:12px;
+    text-transform:uppercase;letter-spacing:.05em;
+  }
+  tbody tr{border-bottom:1px solid rgba(31,45,69,.5);transition:.15s;}
+  tbody tr:hover{background:rgba(255,255,255,.02);}
+  tbody td{padding:11px 14px;color:var(--text);}
+  .bar-cell{display:flex;align-items:center;gap:8px;}
+  .mini-bar{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--accent),var(--accent2));min-width:4px;}
+
+  /* TIPS */
+  .tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;}
+  .tip{
+    background:var(--bg3);
+    border:1px solid var(--border);
+    border-radius:12px;
+    padding:16px;
+    display:flex;gap:12px;
+    align-items:flex-start;
+  }
+  .tip-icon{
+    width:32px;height:32px;min-width:32px;
+    background:rgba(0,229,160,.1);
+    border-radius:8px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .tip-text strong{font-size:13px;font-weight:600;display:block;margin-bottom:3px;}
+  .tip-text span{font-size:12px;color:var(--muted);}
+
+  /* RESET BTN */
+  .btn-reset{
+    background:rgba(255,77,109,.1);
+    border:1px solid rgba(255,77,109,.3);
+    color:var(--danger);
+    padding:10px 20px;
+    border-radius:10px;
+    font-family:'Syne',sans-serif;font-size:13px;font-weight:700;
+    cursor:pointer;border-style:solid;
+    transition:.2s;
+  }
+  .btn-reset:hover{background:rgba(255,77,109,.18);}
+
+  /* RTL support */
+  [dir="rtl"] .btn-row{justify-content:flex-start;}
+  [dir="rtl"] .slider-header{flex-direction:row-reverse;}
+  [dir="rtl"] table th,[dir="rtl"] table td{text-align:right;}
+
+  /* Step pages */
+  .step-page{display:none;}
+  .step-page.active{display:block;animation:fadeUp .4s ease;}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(18px);}to{opacity:1;transform:translateY(0);}}
+
+  /* Solar toggle */
+  .toggle-row{display:flex;align-items:center;gap:12px;}
+  .toggle{position:relative;width:44px;height:24px;}
+  .toggle input{opacity:0;width:0;height:0;}
+  .toggle-track{
+    position:absolute;inset:0;border-radius:12px;
+    background:var(--bg3);border:1.5px solid var(--border);
+    cursor:pointer;transition:.25s;
+  }
+  .toggle-track::after{
+    content:'';position:absolute;top:3px;left:3px;
+    width:16px;height:16px;border-radius:50%;
+    background:var(--muted);transition:.25s;
+  }
+  .toggle input:checked+.toggle-track{background:rgba(0,229,160,.2);border-color:var(--accent);}
+  .toggle input:checked+.toggle-track::after{transform:translateX(20px);background:var(--accent);}
+  .toggle-label{font-size:14px;color:var(--text);}
+</style>
+</head>
+<body>
+
+<!-- ====== LANGUAGE SELECTION SCREEN ====== -->
+<div id="lang-screen">
+  <div>
+    <div class="lang-logo">Home Energy Predictor</div>
+    <div class="lang-subtitle" style="margin-top:8px;text-align:center;">Please select your language</div>
+  </div>
+  <div class="lang-grid" id="lang-grid"></div>
+</div>
+
+<!-- ====== MAIN APP ====== -->
+ 
+<div id="app">
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-logo">EnergyPredict</div>
+    <div class="lang-switcher" onclick="openLangPicker()">
+      <span class="current-flag" id="current-flag">EN</span>
+      <span id="current-lang-name">English</span>
+      <svg width="12" height="12" fill="none" viewBox="0 0 12 12"><path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    </div>
+  </div>
+
+  <!-- WIZARD -->
+  <div class="wizard">
+
+    <!-- STEP NAV -->
+    <div class="step-nav" id="step-nav"></div>
+
+    <!-- STEP 1: HOME INFO -->
+    <div class="step-page active" id="step1">
+      <div class="card">
+        <div class="card-title" data-i18n="step1Title">Home Information</div>
+        <div class="card-desc" data-i18n="step1Desc">Tell us about your home to get an accurate prediction.</div>
+        <div class="form-grid">
+          <div class="field">
+            <label data-i18n="floorArea">Floor Area (sq ft)</label>
+            <input type="number" id="floorArea" placeholder="1500" min="100" max="10000"/>
+          </div>
+          <div class="field">
+            <label data-i18n="residents">Number of Residents</label>
+            <input type="number" id="residents" placeholder="4" min="1" max="20"/>
+          </div>
+          <div class="field">
+            <label data-i18n="homeType">Home Type</label>
+            <select id="homeType">
+              <option value="apartment" data-i18n="apartment">Apartment</option>
+              <option value="house" data-i18n="house">House</option>
+              <option value="villa" data-i18n="villa">Villa</option>
+              <option value="studio" data-i18n="studio">Studio</option>
+            </select>
+          </div>
+          <div class="field">
+            <label data-i18n="climate">Climate Zone</label>
+            <select id="climate">
+              <option value="tropical" data-i18n="tropical">Tropical / Hot</option>
+              <option value="moderate" data-i18n="moderate">Moderate / Temperate</option>
+              <option value="cold" data-i18n="cold">Cold / Arctic</option>
+              <option value="dry" data-i18n="dry">Dry / Desert</option>
+            </select>
+          </div>
+          <div class="field">
+            <label data-i18n="insulation">Insulation Quality</label>
+            <select id="insulation">
+              <option value="poor" data-i18n="poor">Poor</option>
+              <option value="average" data-i18n="average">Average</option>
+              <option value="good" data-i18n="good">Good</option>
+              <option value="excellent" data-i18n="excellent">Excellent</option>
+            </select>
+          </div>
+          <div class="field">
+            <label data-i18n="tariff">Electricity Tariff (per kWh $)</label>
+            <input type="number" id="tariff" placeholder="0.13" step="0.01" min="0.01"/>
+          </div>
+        </div>
+        <div style="margin-top:20px;">
+          <div class="toggle-row">
+            <label class="toggle">
+              <input type="checkbox" id="hasSolar"/>
+              <div class="toggle-track"></div>
+            </label>
+            <span class="toggle-label" data-i18n="hasSolar">I have solar panels</span>
+          </div>
+          <div id="solar-field" style="display:none;margin-top:16px;">
+            <div class="field" style="max-width:260px;">
+              <label data-i18n="solarKw">Solar Panel Capacity (kW)</label>
+              <input type="number" id="solarKw" placeholder="3.5" step="0.5" min="0.5"/>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="goStep(2)" data-i18n="next">Next</button>
+      </div>
+    </div>
+
+    <!-- STEP 2: APPLIANCES -->
+    <div class="step-page" id="step2">
+      <div class="card">
+        <div class="card-title" data-i18n="step2Title">Select Your Appliances</div>
+        <div class="card-desc" data-i18n="step2Desc">Tap the appliances you have at home.</div>
+        <div class="device-grid" id="device-grid"></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-ghost" onclick="goStep(1)" data-i18n="back">Back</button>
+        <button class="btn btn-primary" onclick="goStep(3)" data-i18n="next">Next</button>
+      </div>
+    </div>
+
+    <!-- STEP 3: USAGE HOURS -->
+    <div class="step-page" id="step3">
+      <div class="card">
+        <div class="card-title" data-i18n="step3Title">Daily Usage Hours</div>
+        <div class="card-desc" data-i18n="step3Desc">Set how many hours per day each appliance runs.</div>
+        <div class="slider-list" id="slider-list"></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-ghost" onclick="goStep(2)" data-i18n="back">Back</button>
+        <button class="btn btn-primary" onclick="calculate()" data-i18n="calculate">Calculate</button>
+      </div>
+    </div>
+
+    <!-- STEP 4: RESULTS -->
+    <div class="step-page" id="step4">
+      <!-- KPIs -->
+      <div class="kpi-row" id="kpi-row"></div>
+
+      <!-- Grade + Monthly Chart -->
+      <div style="display:grid;grid-template-columns:1fr 2fr;gap:16px;margin-bottom:20px;" class="chart-section">
+        <div class="card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;">
+          <div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;" data-i18n="efficiencyGrade">Efficiency Grade</div>
+          <div style="display:flex;align-items:center;">
+            <span class="grade-badge" id="grade-badge">A</span>
+            <div>
+              <div id="grade-text" style="font-family:'Syne',sans-serif;font-weight:700;font-size:16px;"></div>
+              <div id="grade-sub" style="font-size:12px;color:var(--muted);margin-top:2px;"></div>
+            </div>
+          </div>
+          <div style="font-size:12px;color:var(--muted);" id="kwh-per-sqft"></div>
+        </div>
+        <div class="card">
+          <div style="font-family:'Syne',sans-serif;font-size:14px;font-weight:700;margin-bottom:16px;" data-i18n="monthlyChart">Monthly Consumption (kWh)</div>
+          <div class="chart-wrap"><canvas id="lineChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Doughnut + Table -->
+      <div style="display:grid;grid-template-columns:200px 1fr;gap:16px;margin-bottom:20px;" class="chart-section2">
+        <div class="card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;">
+          <div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px;" data-i18n="applianceShare">Appliance Share</div>
+          <div class="doughnut-wrap"><canvas id="doughnutChart"></canvas></div>
+        </div>
+        <div class="card">
+          <div style="font-family:'Syne',sans-serif;font-size:14px;font-weight:700;margin-bottom:16px;" data-i18n="breakdown">Consumption Breakdown</div>
+          <div style="overflow-x:auto;">
+            <table id="breakdown-table">
+              <thead>
+                <tr>
+                  <th data-i18n="appliance">Appliance</th>
+                  <th data-i18n="dailyKwh">Daily kWh</th>
+                  <th data-i18n="monthlyKwh">Monthly kWh</th>
+                  <th data-i18n="share">Share</th>
+                </tr>
+              </thead>
+              <tbody id="breakdown-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tips -->
+      <div class="card">
+        <div class="card-title" data-i18n="savingTips">Energy Saving Tips</div>
+        <div class="tips-grid" id="tips-grid"></div>
+      </div>
+
+      <div class="btn-row" style="justify-content:space-between;">
+        <button class="btn-reset" onclick="resetAll()" data-i18n="startOver">Start Over</button>
+        <button class="btn btn-ghost" onclick="goStep(3)" data-i18n="back">Back</button>
+        <button class="btn btn-primary" onclick="generatePDF()">Download PDF</button>
+      </div>
+    </div>
+
+  </div><!-- /wizard -->
+</div><!-- /app -->
+
+<script>
+// ============================================================
+// TRANSLATIONS
+// ============================================================
+const TRANSLATIONS = {
+  en:{
+    langName:"English", flag:"EN", dir:"ltr",
+    appTitle:"Home Energy Predictor",
+    step1Title:"Home Information",
+    step1Desc:"Tell us about your home to get an accurate prediction.",
+    step2Title:"Select Your Appliances",
+    step2Desc:"Tap the appliances you have at home.",
+    step3Title:"Daily Usage Hours",
+    step3Desc:"Set how many hours per day each appliance runs.",
+    floorArea:"Floor Area (sq ft)",
+    residents:"Number of Residents",
+    homeType:"Home Type",
+    apartment:"Apartment", house:"House", villa:"Villa", studio:"Studio",
+    climate:"Climate Zone",
+    tropical:"Tropical / Hot", moderate:"Moderate / Temperate",
+    cold:"Cold / Arctic", dry:"Dry / Desert",
+    insulation:"Insulation Quality",
+    poor:"Poor", average:"Average", good:"Good", excellent:"Excellent",
+    tariff:"Electricity Tariff (per kWh $)",
+    hasSolar:"I have solar panels",
+    solarKw:"Solar Panel Capacity (kW)",
+    next:"Next", back:"Back", calculate:"Calculate",
+    efficiencyGrade:"Efficiency Grade",
+    monthlyChart:"Monthly Consumption (kWh)",
+    applianceShare:"Appliance Share",
+    breakdown:"Consumption Breakdown",
+    appliance:"Appliance", dailyKwh:"Daily kWh", monthlyKwh:"Monthly kWh", share:"Share",
+    savingTips:"Energy Saving Tips",
+    startOver:"Start Over",
+    kpiMonthly:"Monthly Usage", kpiAnnual:"Annual Usage", kipiBill:"Est. Monthly Bill",
+    stepLabels:["Home","Devices","Usage","Results"],
+    hrDay:"hr/day",
+    grade_A:"Excellent","grade_A_sub":"Very efficient home",
+    grade_B:"Good","grade_B_sub":"Above average efficiency",
+    grade_C:"Average","grade_C_sub":"Room for improvement",
+    grade_D:"Poor","grade_D_sub":"High energy use",
+    kwh_sqft_label:"kWh per sq ft / month",
+    months:["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],
+    tips:[
+      {t:"LED Lighting",s:"Save up to 75% on lighting"},
+      {t:"Smart Thermostat",s:"Cut HVAC costs by 10-15%"},
+      {t:"Unplug Standby",s:"Save 5-10% on idle devices"},
+      {t:"Cold Water Wash",s:"90% of washer energy is heating"},
+      {t:"Full Loads Only",s:"Maximize washer & dishwasher efficiency"},
+      {t:"Solar Upgrade",s:"Offset up to 50% of your bill"}
+    ],
+    devices:[
+      {k:"ac",n:"Air Conditioner",w:1500},{k:"heater",n:"Space Heater",w:1200},
+      {k:"fridge",n:"Refrigerator",w:150},{k:"washer",n:"Washing Machine",w:500},
+      {k:"dryer",n:"Clothes Dryer",w:3000},{k:"dishwasher",n:"Dishwasher",w:1200},
+      {k:"oven",n:"Electric Oven",w:2400},{k:"microwave",n:"Microwave",w:1000},
+      {k:"tv",n:"Television",w:120},{k:"pc",n:"Computer",w:200},
+      {k:"waterheater",n:"Water Heater",w:4000},{k:"lights",n:"Lighting",w:200},
+      {k:"fan",n:"Ceiling Fan",w:75},{k:"router",n:"WiFi Router",w:10},
+      {k:"chargers",n:"Chargers",w:30},{k:"evcharger",n:"EV Charger",w:7200}
+    ]
+  },
+
+  ta:{
+    langName:"தமிழ்", flag:"TA", dir:"ltr",
+    appTitle:"மின்சார பயன்பாடு கணிப்பு",
+    step1Title:"வீட்டு தகவல்",
+    step1Desc:"உங்கள் வீட்டைப் பற்றி கூறுங்கள்.",
+    step2Title:"சாதனங்களைத் தேர்வு செய்யவும்",
+    step2Desc:"உங்கள் வீட்டில் உள்ள சாதனங்களை தேர்வு செய்யவும்.",
+    step3Title:"தினசரி பயன்பாட்டு நேரம்",
+    step3Desc:"ஒவ்வொரு சாதனமும் எத்தனை மணி நேரம் பயன்படுத்தப்படுகிறது.",
+    floorArea:"வீட்டு பரப்பளவு (sq ft)",
+    residents:"உள்ளோர் எண்ணிக்கை",
+    homeType:"வீட்டு வகை",
+    apartment:"அபார்ட்மெண்ட்", house:"வீடு", villa:"வில்லா", studio:"ஸ்டூடியோ",
+    climate:"காலநிலை",
+    tropical:"வெப்பமான", moderate:"மிதமான",
+    cold:"குளிர்", dry:"உலர்",
+    insulation:"தடுப்பு தரம்",
+    poor:"குறைவு", average:"சராசரி", good:"நன்று", excellent:"சிறந்தது",
+    tariff:"மின்சார கட்டணம் (kWh)",
+    hasSolar:"எனக்கு சோலார் உள்ளது",
+    solarKw:"சோலார் திறன் (kW)",
+    next:"அடுத்து", back:"பின்செல்", calculate:"கணக்கிடு",
+    efficiencyGrade:"திறன் மதிப்பீடு",
+    monthlyChart:"மாத பயன்பாடு (kWh)",
+    applianceShare:"சாதன பகிர்வு",
+    breakdown:"பயன்பாட்டு விவரம்",
+    appliance:"சாதனம்", dailyKwh:"தினசரி kWh", monthlyKwh:"மாத kWh", share:"சதவீதம்",
+    savingTips:"மின்சார சேமிப்பு குறிப்புகள்",
+    startOver:"மீண்டும் தொடங்கு",
+    kpiMonthly:"மாத பயன்பாடு", kpiAnnual:"வருட பயன்பாடு", kipiBill:"மாத கட்டணம்",
+    stepLabels:["வீடு","சாதனங்கள்","பயன்பாடு","முடிவு"],
+    hrDay:"மணி/நாள்",
+    grade_A:"மிக சிறந்தது",grade_A_sub:"மிகவும் குறைந்த பயன்பாடு",
+    grade_B:"நன்று",grade_B_sub:"சராசரிக்கு மேல்",
+    grade_C:"சராசரி",grade_C_sub:"மேம்படுத்தலாம்",
+    grade_D:"குறைவு",grade_D_sub: "அதிக மின்சார பயன்பாடு",
+    kwh_sqft_label:"kWh / sq ft",
+    months:["ஜன","பிப்","மார்","ஏப்","மே","ஜூன்","ஜூலை","ஆக","செப்","அக்","நவ","டிச"],
+    tips:[
+      {t:"LED விளக்குகள்",s:"75% வரை மின்சாரம் சேமிக்கலாம்"},
+      {t:"ஸ்மார்ட் தாபநிலை",s:"10-15% சேமிப்பு"},
+      {t:"Standby Off",s:"5-10% சேமிப்பு"},
+      {t:"Cold Wash",s:"மின்சாரம் குறைவு"},
+      {t:"Full Load",s:"சிறந்த செயல்திறன்"},
+      {t:"Solar",s:"50% கட்டணம் குறையும்"}
+    ],
+    devices:[
+      {k:"ac",n:"ஏசி",w:1500},{k:"heater",n:"ஹீட்டர்",w:1200},
+      {k:"fridge",n:"பிரிட்ஜ்",w:150},{k:"washer",n:"வாஷிங் மெஷின்",w:500},
+      {k:"dryer",n:"ட்ரையர்",w:3000},{k:"dishwasher",n:"டிஷ்வாஷர்",w:1200},
+      {k:"oven",n:"ஓவன்",w:2400},{k:"microwave",n:"மைக்ரோவேவ்",w:1000},
+      {k:"tv",n:"டிவி",w:120},{k:"pc",n:"கம்ப்யூட்டர்",w:200},
+      {k:"waterheater",n:"வாட்டர் ஹீட்டர்",w:4000},{k:"lights",n:"லைட்ஸ்",w:200},
+      {k:"fan",n:"பங்கா",w:75},{k:"router",n:"வைஃபை ரவுட்டர்",w:10},
+      {k:"chargers",n:"சார்ஜர்கள்",w:30},{k:"evcharger",n:"EV சார்ஜர்",w:7200}
+    ]
+  }
+};
+// Device icons (SVG-based CSS classes via text)
+const DEVICE_ICONS = {
+  ac:"AC", heater:"HTR", fridge:"FRG", washer:"WSH", dryer:"DRY",
+  dishwasher:"DW", oven:"OVN", microwave:"MW", tv:"TV", pc:"PC",
+  waterheater:"WH", lights:"LGT", fan:"FAN", router:"NET",
+  chargers:"CHG", evcharger:"EV"
+};
+
+// STATE
+let lang = 'en';
+let T = TRANSLATIONS[lang];
+let currentStep = 1;
+let selectedDevices = {};
+let usageHours = {};
+let lineChartInstance = null;
+let doughnutChartInstance = null;
+
+// ============================================================
+// INIT
+// ============================================================
+function init(){
+  buildLangScreen();
+  document.getElementById('hasSolar').addEventListener('change', function(){
+    document.getElementById('solar-field').style.display = this.checked ? 'block' : 'none';
+  });
+}
+
+function buildLangScreen(){
+  const grid = document.getElementById('lang-grid');
+  grid.innerHTML = '';
+  Object.entries(TRANSLATIONS).forEach(([code, t]) => {
+    const btn = document.createElement('div');
+    btn.className = 'lang-btn';
+    btn.innerHTML = `
+      <div class="lang-flag">${t.flag}</div>
+      <div class="lang-name">${t.langName}</div>
+    `;
+    btn.onclick = () => selectLanguage(code);
+    grid.appendChild(btn);
+  });
+}
+
+function openLangPicker(){
+  document.getElementById('lang-screen').style.display = 'flex';
+  document.getElementById('app').style.display = 'none';
+}
+
+function selectLanguage(code){
+  lang = code;
+  T = TRANSLATIONS[lang];
+  document.documentElement.lang = lang;
+  document.documentElement.dir = T.dir;
+  document.getElementById('lang-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  applyTranslations();
+  buildStepNav();
+  buildDeviceGrid();
+}
+
+function applyTranslations(){
+  document.getElementById('current-flag').textContent = T.flag;
+  document.getElementById('current-lang-name').textContent = T.langName;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if(T[key]) el.textContent = T[key];
+  });
+  // select options
+  const opts = {
+    apartment:'apartment',house:'house',villa:'villa',studio:'studio',
+    tropical:'tropical',moderate:'moderate',cold:'cold',dry:'dry',
+    poor:'poor',average:'average',good:'good',excellent:'excellent'
+  };
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if(el.tagName === 'OPTION' && T[key]) el.textContent = T[key];
+  });
+}
+
+// ============================================================
+// STEP NAV
+// ============================================================
+function buildStepNav(){
+  const nav = document.getElementById('step-nav');
+  nav.innerHTML = '';
+  const labels = T.stepLabels;
+  for(let i=1;i<=4;i++){
+    const dot = document.createElement('div');
+    dot.className = 'step-dot' + (i===currentStep?' active':i<currentStep?' done':'');
+    dot.innerHTML = `<div class="dot">${i<currentStep?'&#10003;':i}</div><div class="step-label">${labels[i-1]}</div>`;
+    nav.appendChild(dot);
+    if(i<4){
+      const line = document.createElement('div');
+      line.className = 'step-line'+(i<currentStep?' done':'');
+      nav.appendChild(line);
+    }
+  }
+}
+
+function goStep(n){
+  document.getElementById('step'+currentStep).classList.remove('active');
+  currentStep = n;
+  document.getElementById('step'+currentStep).classList.add('active');
+  buildStepNav();
+  if(n===3) buildSliders();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ============================================================
+// DEVICE GRID
+// ============================================================
+function buildDeviceGrid(){
+  const grid = document.getElementById('device-grid');
+  grid.innerHTML = '';
+  T.devices.forEach(dev => {
+    const card = document.createElement('div');
+    card.className = 'device-card' + (selectedDevices[dev.k]?' selected':'');
+    card.id = 'dev-'+dev.k;
+    card.innerHTML = `
+      <div class="device-icon">${DEVICE_ICONS[dev.k]}</div>
+      <div class="device-name">${dev.n}</div>
+      <div class="device-watt">${dev.w}W</div>
+    `;
+    card.onclick = () => toggleDevice(dev.k, card);
+    grid.appendChild(card);
+  });
+}
+
+function toggleDevice(key, card){
+  if(selectedDevices[key]){
+    delete selectedDevices[key];
+    card.classList.remove('selected');
+  } else {
+    selectedDevices[key] = true;
+    card.classList.add('selected');
+  }
+}
+
+// ============================================================
+// SLIDERS
+// ============================================================
+function buildSliders(){
+  const list = document.getElementById('slider-list');
+  list.innerHTML = '';
+  const keys = Object.keys(selectedDevices);
+  if(keys.length === 0){
+    list.innerHTML = `<div style="color:var(--muted);text-align:center;padding:20px;">No devices selected. Go back and select devices.</div>`;
+    return;
+  }
+  keys.forEach(k => {
+    const dev = T.devices.find(d=>d.k===k);
+    if(!dev) return;
+    const defVal = usageHours[k] || getDefaultHours(k);
+    usageHours[k] = defVal;
+    const row = document.createElement('div');
+    row.className = 'slider-row';
+    row.innerHTML = `
+      <div class="slider-header">
+        <span class="slider-label">${dev.n} <small style="color:var(--muted)">(${dev.w}W)</small></span>
+        <span class="slider-val" id="val-${k}">${defVal} ${T.hrDay}</span>
+      </div>
+      <input type="range" min="0" max="24" step="0.5" value="${defVal}" id="slider-${k}" oninput="updateSlider('${k}', this.value)"/>
+    `;
+    list.appendChild(row);
+  });
+}
+
+function getDefaultHours(k){
+  const d={ac:8,heater:6,fridge:24,washer:1,dryer:1,dishwasher:1,oven:1,microwave:.5,tv:5,pc:6,waterheater:2,lights:5,fan:6,router:24,chargers:4,evcharger:2};
+  return d[k]||2;
+}
+
+function updateSlider(k, val){
+  usageHours[k] = parseFloat(val);
+  document.getElementById('val-'+k).textContent = val + ' ' + T.hrDay;
+}
+
+// ============================================================
+// CALCULATION
+// ============================================================
+function calculate(){
+  const floor = parseFloat(document.getElementById('floorArea').value)||1500;
+  const residents = parseInt(document.getElementById('residents').value)||4;
+  const climate = document.getElementById('climate').value;
+  const insulation = document.getElementById('insulation').value;
+  const tariff = parseFloat(document.getElementById('tariff').value)||0.13;
+  const hasSolar = document.getElementById('hasSolar').checked;
+  const solarKw = hasSolar ? (parseFloat(document.getElementById('solarKw').value)||3) : 0;
+
+  const cF={tropical:1.35,moderate:1.0,cold:1.4,dry:1.25};
+  const iF={poor:1.3,average:1.0,good:.85,excellent:.7};
+  const rF = 0.85 + residents*0.05;
+  const climateFactor = cF[climate]||1;
+  const insulationFactor = iF[insulation]||1;
+
+  let totalDailyKwh = 0;
+  const breakdown = [];
+
+  Object.keys(selectedDevices).forEach(k => {
+    const dev = T.devices.find(d=>d.k===k);
+    if(!dev) return;
+    const hours = usageHours[k]||0;
+    const dailyKwh = (dev.w/1000)*hours*climateFactor*insulationFactor*rF;
+    breakdown.push({key:k, name:dev.n, watts:dev.w, hours, dailyKwh});
+    totalDailyKwh += dailyKwh;
+  });
+
+  const solarDailyKwh = hasSolar ? solarKw * 4.5 : 0; // 4.5 peak sun hours
+  const netDailyKwh = Math.max(0, totalDailyKwh - solarDailyKwh);
+  const monthlyKwh = netDailyKwh * 30;
+  const annualKwh = netDailyKwh * 365;
+  let monthlyBill = 0;
+let units = monthlyKwh;
+
+if(units <= 100){
+  monthlyBill = 0;
+}
+else if(units <= 200){
+  monthlyBill = (units - 100) * 2.25;
+}
+else if(units <= 400){
+  monthlyBill = (100 * 2.25) + (units - 200) * 4.5;
+}
+else if(units <= 500){
+  monthlyBill = (100 * 2.25) + (200 * 4.5) + (units - 400) * 6;
+}
+else{
+  monthlyBill = (100 * 2.25) + (200 * 4.5) + (100 * 6) + (units - 500) * 8;
+}
+ 
+
+  // Grade
+  const kwhPerSqft = monthlyKwh / floor;
+  let grade = 'D';
+  if(kwhPerSqft < 0.5) grade = 'A';
+  else if(kwhPerSqft < 1.2) grade = 'B';
+  else if(kwhPerSqft < 2.0) grade = 'C';
+
+  // Monthly variation
+  const seasonal = [1.15,1.1,1.0,0.9,0.85,1.2,1.35,1.3,1.1,0.9,1.0,1.1];
+  const monthlyData = seasonal.map(s => (netDailyKwh*30*s).toFixed(1));
+
+  goStep(4);
+  renderResults({breakdown, totalDailyKwh, monthlyKwh, annualKwh, monthlyBill, grade, kwhPerSqft, monthlyData, tariff, floor});
+}
+
+// ============================================================
+// RENDER RESULTS
+// ============================================================
+function renderResults({breakdown, monthlyKwh, annualKwh, monthlyBill, grade, kwhPerSqft, monthlyData, floor}){
+  // KPIs
+  const kpiRow = document.getElementById('kpi-row');
+  kpiRow.innerHTML = `
+    <div class="kpi">
+      <div class="kpi-label">${T.kpiMonthly}</div>
+      <div class="kpi-value">${monthlyKwh.toFixed(0)}</div>
+      <div class="kpi-sub">kWh</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">${T.kpiAnnual}</div>
+      <div class="kpi-value">${(annualKwh/1000).toFixed(2)}</div>
+      <div class="kpi-sub">MWh</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">${T.kipiBill}</div>
+      <div class="kpi-value">₹${monthlyBill.toFixed(2)}</div>
+      <div class="kpi-sub">/ month</div>
+    </div>
+  `;
+
+  // Grade
+  const badge = document.getElementById('grade-badge');
+  badge.className = 'grade-badge grade-'+grade;
+  badge.textContent = grade;
+  document.getElementById('grade-text').textContent = T['grade_'+grade];
+  document.getElementById('grade-sub').textContent = T['grade_'+grade+'_sub'];
+  document.getElementById('kwh-per-sqft').textContent = kwhPerSqft.toFixed(2)+' '+T.kwh_sqft_label;
+
+  // Line Chart
+  if(lineChartInstance) lineChartInstance.destroy();
+  const lCtx = document.getElementById('lineChart').getContext('2d');
+  const grad = lCtx.createLinearGradient(0,0,0,200);
+  grad.addColorStop(0,'rgba(0,229,160,.3)');
+  grad.addColorStop(1,'rgba(0,229,160,0)');
+  lineChartInstance = new Chart(lCtx, {
+    type:'line',
+    data:{
+      labels: T.months,
+      datasets:[{
+        label:'kWh',
+        data: monthlyData,
+        borderColor:'#00e5a0',
+        backgroundColor: grad,
+        borderWidth:2.5,
+        pointBackgroundColor:'#00e5a0',
+        pointRadius:4,
+        tension:.4,
+        fill:true
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#6b7fa3',font:{size:11}}},
+        y:{grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#6b7fa3',font:{size:11}}}
+      }
+    }
+  });
+
+  // Doughnut
+  if(doughnutChartInstance) doughnutChartInstance.destroy();
+  const dCtx = document.getElementById('doughnutChart').getContext('2d');
+  const COLORS = ['#00e5a0','#0099ff','#f59e0b','#ff4d6d','#a78bfa','#34d399','#f87171','#60a5fa'];
+  doughnutChartInstance = new Chart(dCtx, {
+    type:'doughnut',
+    data:{
+      labels: breakdown.map(b=>b.name),
+      datasets:[{
+        data: breakdown.map(b=>b.dailyKwh.toFixed(2)),
+        backgroundColor: COLORS.slice(0,breakdown.length),
+        borderWidth:0,
+        hoverOffset:6
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      cutout:'70%',
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${ctx.parsed.toFixed(2)} kWh`}}}
+    }
+  });
+
+  // Breakdown Table
+  const totalD = breakdown.reduce((s,b)=>s+b.dailyKwh,0)||1;
+  const tbody = document.getElementById('breakdown-body');
+  tbody.innerHTML = '';
+  breakdown.sort((a,b)=>b.dailyKwh-a.dailyKwh).forEach(b => {
+    const pct = ((b.dailyKwh/totalD)*100).toFixed(1);
+    const barW = Math.max(4, (b.dailyKwh/totalD)*160);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${b.name}</td>
+      <td>${b.dailyKwh.toFixed(2)}</td>
+      <td>${(b.dailyKwh*30).toFixed(1)}</td>
+      <td>
+        <div class="bar-cell">
+          <div class="mini-bar" style="width:${barW}px"></div>
+          <span style="color:var(--muted);font-size:12px;">${pct}%</span>
+        </div>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  // Tips
+  const tipsGrid = document.getElementById('tips-grid');
+  tipsGrid.innerHTML = '';
+  const tipIcons = ['L','T','P','W','F','S'];
+  T.tips.forEach((tip, i) => {
+    const div = document.createElement('div');
+    div.className = 'tip';
+    div.innerHTML = `
+      <div class="tip-icon"><span style="font-size:12px;font-family:Syne,sans-serif;font-weight:800;color:var(--accent);">${tipIcons[i]}</span></div>
+      <div class="tip-text"><strong>${tip.t}</strong><span>${tip.s}</span></div>
+    `;
+    tipsGrid.appendChild(div);
+  });
+}
+
+// ============================================================
+// RESET
+// ============================================================
+function resetAll(){
+  selectedDevices = {};
+  usageHours = {};
+  document.getElementById('floorArea').value = '';
+  document.getElementById('residents').value = '';
+  document.getElementById('tariff').value = '';
+  document.getElementById('hasSolar').checked = false;
+  document.getElementById('solar-field').style.display = 'none';
+  buildDeviceGrid();
+  goStep(1);
+}
+
+// ============================================================
+// LOAD CHART.JS
+// ============================================================
+const script = document.createElement('script');
+script.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js';
+script.onload = init;
+document.head.appendChild(script);
+// PDF GENERATION FUNCTION
+function generatePDF(){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+
+  let y = 10;
+
+  doc.setFontSize(16);
+  doc.text("Home Energy Report", 10, y);
+  y += 10;
+
+  const kpis = document.querySelectorAll('.kpi-value');
+
+  doc.setFontSize(12);
+  doc.text("Monthly Usage: " + kpis[0].innerText + " kWh", 10, y);
+  y += 8;
+
+  doc.text("Annual Usage: " + kpis[1].innerText + " MWh", 10, y);
+  y += 8;
+
+  doc.text("Estimated Bill: " + kpis[2].innerText, 10, y);
+  y += 10;
+
+  doc.text("Appliance Breakdown:", 10, y);
+  y += 8;
+
+  const rows = document.querySelectorAll("#breakdown-body tr");
+
+  rows.forEach(row => {
+    const cols = row.querySelectorAll("td");
+    const name = cols[0].innerText;
+    const daily = cols[1].innerText;
+    const monthly = cols[2].innerText;
+    doc.text("Estimated Bill: Rs " + kpis[2].innerText.replace('₹',''), 10, y);
+    y += 6;
+  });
+
+  doc.save("Energy_Report.pdf");
+}
+</script>
+</body>
+</html>
